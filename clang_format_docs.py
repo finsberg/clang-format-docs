@@ -1,14 +1,12 @@
 from __future__ import annotations
 
 import argparse
-import contextlib
 import re
 import shutil
 import subprocess as sp
 import tempfile
 import textwrap
 from pathlib import Path
-from typing import Generator
 from typing import Match
 from typing import NamedTuple
 from typing import Sequence
@@ -75,17 +73,13 @@ def format_str(
 ) -> tuple[str, Sequence[CodeBlockError]]:
     errors: list[CodeBlockError] = []
 
-    @contextlib.contextmanager
-    def _collect_error(match: Match[str]) -> Generator[None, None, None]:
-        try:
-            yield
-        except Exception as e:
-            errors.append(CodeBlockError(match.start(), e))
-
     def _md_match(match: Match[str]) -> str:
         code = textwrap.dedent(match["code"])
-        with _collect_error(match):
+        try:
             code = clang_format_str(code, style)
+        except Exception as e:
+            errors.append(CodeBlockError(match.start(), e))
+            return match.group(0)
         code = textwrap.indent(code, match["indent"])
         return f"{match['before']}{code}{match['after']}"
 

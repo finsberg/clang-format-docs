@@ -117,6 +117,21 @@ def test_integration_modifies(tmpdir, capsys):
     assert f.read() == ("```c++\nvoid f(1, 2, 3)\n{\n}\n```\n")
 
 
+def test_skip_errors_preserves_failed_block(tmp_path):
+    f = tmp_path / "f.md"
+    failed = "```cpp\n    int x=1;\n```\n"
+    f.write_text(failed + "```cpp\nint y=2;\n```\n", encoding="utf-8")
+
+    with mock.patch.object(
+        clang_format_docs,
+        "clang_format_str",
+        side_effect=[RuntimeError("format failed"), "int y = 2;\n"],
+    ):
+        assert clang_format_docs.main(("--skip-errors", str(f))) == 1
+
+    assert f.read_text(encoding="utf-8") == failed + "```cpp\nint y = 2;\n```\n"
+
+
 def test_c(tmpdir, capsys):
     f = tmpdir.join("f.md")
     f.write(
